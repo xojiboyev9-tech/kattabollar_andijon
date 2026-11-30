@@ -32,7 +32,7 @@
       --radius-xl: 26px;
       --radius-lg: 20px;
       --radius-md: 14px;
-      --blur-glass: blur(28px) saturate(185%);
+      --blur-glass: blur(18px) saturate(165%);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -52,62 +52,23 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient Moving Liquid Background Orbs */
+    /* Ambient Moving Liquid Background Orbs (GPU-optimized, no runtime blur filter lag) */
     .ambient-bg {
       position: fixed;
       inset: 0;
       z-index: 0;
       overflow: hidden;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 0%, #141726 0%, #07080d 72%);
+      background:
+        radial-gradient(360px circle at 12% 8%, rgba(212, 175, 106, 0.24), transparent 72%),
+        radial-gradient(400px circle at 92% 38%, rgba(59, 130, 246, 0.20), transparent 72%),
+        radial-gradient(340px circle at 25% 92%, rgba(168, 130, 74, 0.18), transparent 72%),
+        radial-gradient(circle at 50% 0%, #141726 0%, #07080d 75%);
+      transform: translateZ(0);
     }
 
     .orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(85px);
-      opacity: 0.48;
-      will-change: transform;
-    }
-
-    .orb-1 {
-      width: 340px;
-      height: 340px;
-      background: radial-gradient(circle, rgba(212, 175, 106, 0.65), transparent 70%);
-      top: -90px;
-      left: -80px;
-      animation: floatOrb1 16s ease-in-out infinite alternate;
-    }
-
-    .orb-2 {
-      width: 380px;
-      height: 380px;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.5), transparent 70%);
-      top: 32%;
-      right: -130px;
-      animation: floatOrb2 20s ease-in-out infinite alternate;
-    }
-
-    .orb-3 {
-      width: 300px;
-      height: 300px;
-      background: radial-gradient(circle, rgba(168, 130, 74, 0.42), transparent 70%);
-      bottom: -80px;
-      left: 15%;
-      animation: floatOrb3 18s ease-in-out infinite alternate;
-    }
-
-    @keyframes floatOrb1 {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(60px, 70px) scale(1.16); }
-    }
-    @keyframes floatOrb2 {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(-70px, -50px) scale(1.14); }
-    }
-    @keyframes floatOrb3 {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(50px, -60px) scale(1.1); }
+      display: none;
     }
 
     /* Core Liquid Glass Surface & Interactive Refraction */
@@ -120,6 +81,14 @@
       border-top-color: var(--glass-border-top);
       box-shadow: var(--glass-shadow);
       overflow: hidden;
+      transform: translateZ(0);
+    }
+
+    /* On product cards inside scrollable lists, use lightweight glass reflection for zero scroll lag */
+    .product-card.liquid-glass {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: linear-gradient(155deg, rgba(32, 36, 52, 0.88) 0%, rgba(16, 18, 28, 0.92) 100%);
     }
 
     .liquid-btn {
@@ -128,9 +97,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      background: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 100%);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      background: linear-gradient(145deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.05) 100%);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-top-color: rgba(255, 255, 255, 0.42);
       color: var(--text-primary);
@@ -138,36 +105,15 @@
       cursor: pointer;
       user-select: none;
       overflow: hidden;
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                  background 0.25s ease,
-                  border-color 0.25s ease,
-                  box-shadow 0.25s ease;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-    }
-
-    .liquid-btn::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(
-        120px circle at var(--mx, 50%) var(--my, 50%),
-        rgba(255, 255, 255, 0.34),
-        transparent 68%
-      );
-      opacity: 0;
-      transition: opacity 0.25s ease;
-      pointer-events: none;
-    }
-
-    .liquid-btn:hover::before,
-    .liquid-btn:active::before {
-      opacity: 1;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.2s ease,
+                  border-color 0.2s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
 
     .liquid-btn:active {
       transform: scale(0.95);
-      background: linear-gradient(145deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 100%);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 6px rgba(255, 255, 255, 0.35);
+      background: linear-gradient(145deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.10) 100%);
     }
 
     .liquid-btn.gold {
@@ -967,7 +913,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button id="modeToggleBtn" class="liquid-btn mode-pill" onclick="toggleAppMode()">
+        <button id="modeToggleBtn" class="liquid-btn mode-pill" style="display:none;" onclick="toggleAppMode()">
           🛡️ Admin
         </button>
       </div>
@@ -1101,6 +1047,109 @@
     <section id="view-admin" class="view">
       <div class="kpi-grid" id="adminKpis"></div>
 
+      <!-- 1. YANGI TOVAR QO'SHISH VA RASMLARNI TO'G'RIDAN-TO'G'RI YUKLASH -->
+      <div class="panel-card liquid-glass">
+        <div class="panel-title">
+          <span>🧥 Tovarlar va rasm qo'shish</span>
+          <span id="adminProductsCount" style="font-size:11.5px; color:var(--gold-bright);"></span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tovar nomi</label>
+          <input id="prodNameInput" class="glass-input" placeholder="Masalan: Klassik Palto &quot;Imperator&quot;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label class="form-label">Kategoriya</label>
+            <select id="prodCatInput" class="glass-select">
+              <option value="Klassika">Klassika</option>
+              <option value="Casual">Casual</option>
+              <option value="Sport">Sport</option>
+              <option value="Kurtkalar">Kurtkalar</option>
+              <option value="Poyabzal">Poyabzal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Belgi (Badge)</label>
+            <input id="prodBadgeInput" class="glass-input" placeholder="NEW / TOP / -15%" value="NEW" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label class="form-label">Sotuv narxi (so'm)</label>
+            <input id="prodPriceInput" type="number" class="glass-input" placeholder="550000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Eski narxi (ixtiyoriy)</label>
+            <input id="prodOldPriceInput" type="number" class="glass-input" placeholder="650000" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label class="form-label">O'lchamlar (vergul bilan)</label>
+            <input id="prodSizesInput" class="glass-input" placeholder="M, L, XL, 2XL" value="M, L, XL, 2XL" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ranglar (vergul bilan)</label>
+            <input id="prodColorsInput" class="glass-input" placeholder="Qora, To'q ko'k" value="Qora" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">📸 Tovar rasmi (Telefondan tanlash yoki kamera)</label>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <label class="liquid-btn gold" style="flex:1; height:42px; border-radius:14px; font-size:13px; cursor:pointer;">
+              📷 Rasm tanlash / Yuklash
+              <input id="prodImgFileInput" type="file" accept="image/*" style="display:none;" onchange="handleProductImageUpload(event)" />
+            </label>
+            <img id="prodImgPreview" src="" alt="" style="display:none; width:46px; height:46px; border-radius:12px; object-fit:cover; border:1px solid var(--gold);" />
+          </div>
+          <input id="prodImgUrlInput" class="glass-input" style="margin-top:8px; font-size:12px;" placeholder="Yoki tayyor rasm URL havolasini kiriting..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Qisqacha tavsif</label>
+          <textarea id="prodDescInput" rows="2" class="glass-textarea" placeholder="Mato sifati, bichimi va mavsumi haqida..."></textarea>
+        </div>
+        <button class="liquid-btn gold" style="width:100%; height:44px; border-radius:14px; margin-bottom:14px;" onclick="addNewProduct()">
+          ➕ Tovarni do'konga qo'shish
+        </button>
+
+        <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
+          <div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px; font-weight:600;">Mavjud tovarlar ro'yxati:</div>
+          <div id="adminProductsList" style="max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+
+      <!-- 2. ISHCHILARNI TELEGRAM ID ORQALI BIRIKTIRISH -->
+      <div class="panel-card liquid-glass">
+        <div class="panel-title">
+          <span>👥 Ishchilarni biriktirish (Telegram ID)</span>
+        </div>
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:10px; line-height:1.4;">
+          Biriktirilgan ishchilar o'z Telegram profilidan Mini App'ga kirganda ularga ham avtomatik <strong>Admin panel</strong> ochiladi va zakaz xabarlari boradi.
+        </p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label class="form-label">Ishchi Telegram ID</label>
+            <input id="staffIdInput" class="glass-input" placeholder="Masalan: 543216789" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ismi</label>
+            <input id="staffNameInput" class="glass-input" placeholder="Masalan: Sardor" />
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <select id="staffRoleInput" class="glass-select" style="flex:1;">
+            <option value="Sotuvchi / Operator">Sotuvchi / Operator</option>
+            <option value="Menejer">Menejer</option>
+            <option value="Kuryer">Kuryer</option>
+          </select>
+          <button class="liquid-btn gold" style="padding:0 16px; border-radius:14px; flex-shrink:0;" onclick="addStaffMember()">
+            ➕ Biriktirish
+          </button>
+        </div>
+        <div id="adminStaffList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <!-- 3. KELGAN ZAKAZLAR BOSHQARUVI -->
       <div class="panel-card liquid-glass">
         <div class="panel-title">
           <span>🧾 Kelgan zakazlar boshqaruvi</span>
@@ -1109,6 +1158,7 @@
         <div id="adminOrdersList"></div>
       </div>
 
+      <!-- 4. TEZKOR JAVOB MARKAZI -->
       <div class="panel-card liquid-glass">
         <div class="panel-title"><span>⚡ Tezkor javob markazi</span></div>
         <div id="adminChatBox" class="chat-box" style="max-height:240px;"></div>
@@ -1207,7 +1257,7 @@
       { id: 's5', icon: '⏳', label: 'Ish vaqti', title: 'Ish vaqti & Yetkazish', desc: 'Har kuni 09:00 — 21:00. Andijon bo\'ylab 2 soatda, viloyatlarga 24 soatda yetkazib beramiz.' }
     ];
 
-    const PRODUCTS = [
+    let PRODUCTS = [
       { id: 1, name: 'Premium Qishki Puxovik "Milan"', category: 'Kurtkalar', price: 890000, oldPrice: 1050000, badge: 'TOP', sizes: ['M', 'L', 'XL', '2XL'], colors: ['To\'q ko\'k', 'Qora'], img: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=600&q=80', desc: 'Suv o\'tkazmaydigan mato, -20°C gacha issiqlik saqlovchi zamonaviy kurtka.' },
       { id: 2, name: 'Klassik Uchlik Kostyum "Baron"', category: 'Klassika', price: 1450000, oldPrice: 1650000, badge: 'NEW', sizes: ['48', '50', '52', '54'], colors: ['Qora', 'Grafit'], img: 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?auto=format&fit=crop&w=600&q=80', desc: 'Slim-fit bichimdagi yuqori sifatli Turkiya junli klassik kostyum.' },
       { id: 3, name: 'Tabiiy Charm Loafer "Andijon Gold"', category: 'Poyabzal', price: 620000, oldPrice: 720000, badge: 'HIT', sizes: ['40', '41', '42', '43', '44'], colors: ['Qora', 'Jigarrang'], img: 'https://images.unsplash.com/photo-1614252369475-531eba835eb1?auto=format&fit=crop&w=600&q=80', desc: '100% tabiiy teri, yumshoq ortopedik taglik va nafis dizayn.' },
@@ -1239,6 +1289,11 @@
     let state = {
       mode: 'client', // 'client' | 'admin'
       view: 'shop',
+      isAdmin: false,
+      adminRole: null,
+      autoOpenedAdmin: false,
+      staff: [],
+      uploadedImgData: '',
       category: 'Barchasi',
       promoCode: '',
       cart: JSON.parse(localStorage.getItem(STORAGE_KEYS.cart) || '[]'),
@@ -1249,6 +1304,15 @@
       ],
       cfg: JSON.parse(localStorage.getItem(STORAGE_KEYS.cfg) || '{"apiUrl":"","botToken":"","adminChatId":""}')
     };
+
+    function getCurrentTelegramId() {
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
+        return String(tg.initDataUnsafe.user.id);
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin_id')) return params.get('admin_id').trim();
+      return null;
+    }
 
     function persist() {
       localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(state.cart));
@@ -1270,17 +1334,11 @@
       el._timer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
-    // ==================== LIQUID GLASS LIGHT REFRACTION ====================
-    document.addEventListener('pointermove', (e) => {
-      const btn = e.target.closest('.liquid-btn');
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      btn.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-      btn.style.setProperty('--my', `${e.clientY - rect.top}px`);
-    });
-
     // ==================== NAVIGATION & MODE ====================
     function switchView(viewName) {
+      if (viewName === 'admin' && !state.isAdmin) {
+        return;
+      }
       haptic('light');
       state.view = viewName;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -1300,7 +1358,7 @@
         if (viewName !== 'shop') tg.BackButton.show();
         else tg.BackButton.hide();
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     if (tg && tg.BackButton) {
@@ -1310,23 +1368,30 @@
       });
     }
 
-    function toggleAppMode() {
-      haptic('medium');
+    function setAdminMode(enableAdmin) {
       const btn = document.getElementById('modeToggleBtn');
       const nav = document.getElementById('clientBottomNav');
-      if (state.mode === 'client') {
+      if (enableAdmin && state.isAdmin) {
         state.mode = 'admin';
+        btn.style.display = 'inline-flex';
         btn.innerHTML = '🛍️ Do\'kon';
         btn.classList.add('active');
         nav.style.display = 'none';
         switchView('admin');
       } else {
         state.mode = 'client';
+        btn.style.display = state.isAdmin ? 'inline-flex' : 'none';
         btn.innerHTML = '🛡️ Admin';
         btn.classList.remove('active');
         nav.style.display = 'flex';
         switchView('shop');
       }
+    }
+
+    function toggleAppMode() {
+      if (!state.isAdmin) return;
+      haptic('medium');
+      setAdminMode(state.mode === 'client');
     }
 
     // ==================== STORIES ====================
@@ -1383,11 +1448,13 @@
 
       grid.innerHTML = filtered.map(p => {
         const isFav = state.favs.includes(p.id);
+        const firstSize = (p.sizes && p.sizes[0]) || 'L';
+        const firstColor = (p.colors && p.colors[0]) || 'Qora';
         return `
           <article class="product-card liquid-glass" onclick="openProductModal(${p.id})">
             <div class="product-media">
               <img src="${p.img}" alt="${p.name}" loading="lazy" />
-              <span class="product-badge">${p.badge}</span>
+              <span class="product-badge">${p.badge || 'NEW'}</span>
               <button class="liquid-btn fav-btn ${isFav ? 'is-fav' : ''}" onclick="event.stopPropagation(); toggleFav(${p.id})">
                 ${isFav ? '♥' : '♡'}
               </button>
@@ -1400,7 +1467,7 @@
                   <span class="product-price">${formatPrice(p.price)}</span>
                   <span class="product-old-price">${formatPrice(p.oldPrice)}</span>
                 </div>
-                <button class="liquid-btn gold add-mini-btn" onclick="event.stopPropagation(); addToCart(${p.id}, '${p.sizes[0]}', '${p.colors[0]}')">+</button>
+                <button class="liquid-btn gold add-mini-btn" onclick="event.stopPropagation(); addToCart(${p.id}, '${firstSize.replace(/'/g, "\\'")}', '${firstColor.replace(/'/g, "\\'")}')">+</button>
               </div>
             </div>
           </article>
@@ -1422,7 +1489,7 @@
       haptic('light');
       const p = PRODUCTS.find(x => x.id === id);
       if (!p) return;
-      modalSelection = { size: p.sizes[0], color: p.colors[0] };
+      modalSelection = { size: (p.sizes && p.sizes[0]) || 'L', color: (p.colors && p.colors[0]) || 'Qora' };
 
       const renderBody = () => {
         document.getElementById('productModalBody').innerHTML = `
@@ -1436,19 +1503,19 @@
             <strong style="font-size:18px; color:var(--gold-bright);">${formatPrice(p.price)}</strong>
             <span style="font-size:13px; color:var(--text-muted); text-decoration:line-through;">${formatPrice(p.oldPrice)}</span>
           </div>
-          <p style="font-size:13px; color:var(--text-secondary); line-height:1.45; margin-bottom:14px;">${p.desc}</p>
+          <p style="font-size:13px; color:var(--text-secondary); line-height:1.45; margin-bottom:14px;">${p.desc || ''}</p>
 
           <div style="margin-bottom:12px;">
             <span class="form-label">O'lchamni tanlang:</span>
             <div class="chip-group">
-              ${p.sizes.map(s => `<button class="liquid-btn choice-chip ${modalSelection.size === s ? 'active' : ''}" onclick="selectModalOption('size','${s}',${p.id})">${s}</button>`).join('')}
+              ${(p.sizes || []).map(s => `<button class="liquid-btn choice-chip ${modalSelection.size === s ? 'active' : ''}" onclick="selectModalOption('size','${s.replace(/'/g, "\\'")}',${p.id})">${s}</button>`).join('')}
             </div>
           </div>
 
           <div style="margin-bottom:18px;">
             <span class="form-label">Rangni tanlang:</span>
             <div class="chip-group">
-              ${p.colors.map(c => `<button class="liquid-btn choice-chip ${modalSelection.color === c ? 'active' : ''}" onclick="selectModalOption('color','${c}',${p.id})">${c}</button>`).join('')}
+              ${(p.colors || []).map(c => `<button class="liquid-btn choice-chip ${modalSelection.color === c ? 'active' : ''}" onclick="selectModalOption('color','${c.replace(/'/g, "\\'")}',${p.id})">${c}</button>`).join('')}
             </div>
           </div>
 
@@ -1609,7 +1676,6 @@
       updateBadges();
       haptic('success');
 
-      // 1) Send to FastAPI backend if configured (or same origin)
       const apiBase = getApiBase();
       if (apiBase !== null) {
         try {
@@ -1623,12 +1689,10 @@
         }
       }
 
-      // 2) Send via Telegram Bot API directly if token configured in Admin settings
       if (state.cfg.botToken && state.cfg.adminChatId) {
         sendDirectTelegramNotification(order);
       }
 
-      // 3) Send via Telegram WebApp SDK if opened inside Telegram keyboard button
       if (tg && typeof tg.sendData === 'function' && !apiBase) {
         try {
           tg.sendData(JSON.stringify({ type: 'new_order', order }));
@@ -1728,8 +1792,175 @@
       }
     }
 
-    // ==================== ADMIN PANEL ====================
+    // ==================== ADMIN PANEL: PRODUCTS, IMAGES & STAFF ====================
+    function handleProductImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_W = 720;
+          let w = img.width;
+          let h = img.height;
+          if (w > MAX_W) {
+            h = Math.round((h * MAX_W) / w);
+            w = MAX_W;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          state.uploadedImgData = dataUrl;
+          const preview = document.getElementById('prodImgPreview');
+          if (preview) {
+            preview.src = dataUrl;
+            preview.style.display = 'block';
+          }
+          showToast('📸 Rasm tayyorlandi!');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function addNewProduct() {
+      const name = document.getElementById('prodNameInput').value.trim();
+      const category = document.getElementById('prodCatInput').value;
+      const badge = document.getElementById('prodBadgeInput').value.trim() || 'NEW';
+      const price = parseInt(document.getElementById('prodPriceInput').value, 10);
+      const oldPriceRaw = parseInt(document.getElementById('prodOldPriceInput').value, 10);
+      const sizes = document.getElementById('prodSizesInput').value.split(',').map(s => s.trim()).filter(Boolean);
+      const colors = document.getElementById('prodColorsInput').value.split(',').map(c => c.trim()).filter(Boolean);
+      const urlImg = document.getElementById('prodImgUrlInput').value.trim();
+      const desc = document.getElementById('prodDescInput').value.trim();
+
+      const finalImg = state.uploadedImgData || urlImg;
+      if (!name || !price) {
+        showToast('⚠️ Tovar nomi va narxini kiriting');
+        return;
+      }
+      if (!finalImg) {
+        showToast('⚠️ Tovar rasmini tanlang yoki URL kiriting');
+        return;
+      }
+
+      const payload = {
+        name,
+        category,
+        price,
+        oldPrice: oldPriceRaw || Math.round(price * 1.15),
+        badge,
+        sizes: sizes.length ? sizes : ['M', 'L', 'XL', '2XL'],
+        colors: colors.length ? colors : ['Qora'],
+        img: finalImg,
+        desc: desc || `${name} — premium sifat.`
+      };
+
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/products`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.products)) PRODUCTS = data.products;
+          }
+        } catch (e) {}
+      } else {
+        PRODUCTS.unshift({ id: Date.now(), ...payload });
+      }
+
+      document.getElementById('prodNameInput').value = '';
+      document.getElementById('prodPriceInput').value = '';
+      document.getElementById('prodOldPriceInput').value = '';
+      document.getElementById('prodImgUrlInput').value = '';
+      document.getElementById('prodDescInput').value = '';
+      state.uploadedImgData = '';
+      const preview = document.getElementById('prodImgPreview');
+      if (preview) preview.style.display = 'none';
+
+      haptic('success');
+      showToast('✅ Yangi tovar qo\'shildi!');
+      renderProducts();
+      renderAdmin();
+    }
+
+    async function deleteProductItem(productId) {
+      haptic('medium');
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/products/${productId}`, { method: 'DELETE' });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.products)) PRODUCTS = data.products;
+          }
+        } catch (e) {}
+      } else {
+        PRODUCTS = PRODUCTS.filter(p => p.id !== productId);
+      }
+      showToast('🗑️ Tovar o\'chirildi');
+      renderProducts();
+      renderAdmin();
+    }
+
+    async function addStaffMember() {
+      const telegram_id = document.getElementById('staffIdInput').value.trim();
+      const name = document.getElementById('staffNameInput').value.trim();
+      const role = document.getElementById('staffRoleInput').value;
+      if (!telegram_id || !name) {
+        showToast('⚠️ Ishchi Telegram ID va ismini kiriting');
+        return;
+      }
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/staff`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ telegram_id, name, role })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.staff)) state.staff = data.staff;
+            document.getElementById('staffIdInput').value = '';
+            document.getElementById('staffNameInput').value = '';
+            haptic('success');
+            showToast(`✅ ${name} (${telegram_id}) biriktirildi!`);
+            renderAdmin();
+          }
+        } catch (e) {
+          showToast('❌ Server bilan bog\'lanishda xatolik');
+        }
+      }
+    }
+
+    async function removeStaffMember(telegramId) {
+      haptic('medium');
+      const apiBase = getApiBase();
+      if (apiBase !== null) {
+        try {
+          const res = await fetch(`${apiBase}/api/staff/${encodeURIComponent(telegramId)}`, { method: 'DELETE' });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.staff)) state.staff = data.staff;
+            showToast('🗑️ Ishchi ro\'yxatdan chiqarildi');
+            renderAdmin();
+          } else {
+            showToast('⚠️ Asosiy adminni o\'chirib bo\'lmaydi');
+          }
+        } catch (e) {}
+      }
+    }
+
     function renderAdmin() {
+      if (!state.isAdmin) return;
       const totalRevenue = state.orders
         .filter(o => o.status !== 'cancelled')
         .reduce((s, o) => s + (o.totals ? o.totals.total : 0), 0);
@@ -1740,6 +1971,40 @@
         <div class="kpi-card liquid-glass"><span style="font-size:11.5px; color:var(--text-secondary);">Yangi zakazlar</span><div class="kpi-val">${newCount} ta</div></div>
         <div class="kpi-card liquid-glass" style="grid-column:1/-1;"><span style="font-size:11.5px; color:var(--text-secondary);">Umumiy tushum</span><div class="kpi-val">${formatPrice(totalRevenue)}</div></div>
       `;
+
+      const pCountEl = document.getElementById('adminProductsCount');
+      if (pCountEl) pCountEl.textContent = `${PRODUCTS.length} ta tovar`;
+
+      const pList = document.getElementById('adminProductsList');
+      if (pList) {
+        pList.innerHTML = PRODUCTS.map(p => `
+          <div style="display:flex; align-items:center; gap:10px; padding:8px; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);">
+            <img src="${p.img}" alt="" style="width:42px; height:42px; border-radius:10px; object-fit:cover; flex-shrink:0;" />
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name}</div>
+              <div style="font-size:11px; color:var(--gold-bright);">${p.category} • ${formatPrice(p.price)}</div>
+            </div>
+            <button class="liquid-btn" style="padding:6px 10px; border-radius:10px; font-size:11px; color:var(--danger);" onclick="deleteProductItem(${p.id})">🗑️</button>
+          </div>
+        `).join('');
+      }
+
+      const sList = document.getElementById('adminStaffList');
+      if (sList) {
+        if (!state.staff.length) {
+          sList.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">Hozircha qo'shimcha ishchilar yo'q.</div>`;
+        } else {
+          sList.innerHTML = state.staff.map(s => `
+            <div class="row-between" style="padding:8px 12px; border-radius:12px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);">
+              <div>
+                <div style="font-size:13px; font-weight:600;">${s.name} <span style="font-size:11px; color:var(--gold-bright);">(${s.role})</span></div>
+                <div style="font-size:11px; color:var(--text-muted);">ID: ${s.telegram_id}</div>
+              </div>
+              ${s.role !== 'owner' ? `<button class="liquid-btn" style="padding:5px 10px; border-radius:10px; font-size:11px; color:var(--danger);" onclick="removeStaffMember('${s.telegram_id}')">O'chirish</button>` : `<span style="font-size:11px; color:var(--success);">👑 Asosiy</span>`}
+            </div>
+          `).join('');
+        }
+      }
 
       const list = document.getElementById('adminOrdersList');
       if (!state.orders.length) {
@@ -1815,6 +2080,35 @@
       return null;
     }
 
+    async function checkAdminAuth() {
+      const apiBase = getApiBase();
+      const myTgId = getCurrentTelegramId();
+      if (apiBase === null || !myTgId) {
+        state.isAdmin = false;
+        document.getElementById('modeToggleBtn').style.display = 'none';
+        return;
+      }
+      try {
+        const res = await fetch(`${apiBase}/api/auth/check?telegram_id=${encodeURIComponent(myTgId)}`);
+        if (res.ok) {
+          const data = await res.json();
+          state.isAdmin = Boolean(data.is_admin);
+          state.adminRole = data.role || null;
+          const btn = document.getElementById('modeToggleBtn');
+          if (state.isAdmin) {
+            btn.style.display = 'inline-flex';
+            if (!state.autoOpenedAdmin) {
+              state.autoOpenedAdmin = true;
+              setAdminMode(true);
+            }
+          } else {
+            btn.style.display = 'none';
+            if (state.mode === 'admin') setAdminMode(false);
+          }
+        }
+      } catch (e) {}
+    }
+
     async function syncFromBackend(silent = false) {
       const apiBase = getApiBase();
       if (apiBase === null) {
@@ -1822,10 +2116,19 @@
         return;
       }
       try {
-        const [oRes, cRes] = await Promise.all([
+        const [pRes, oRes, cRes, sRes] = await Promise.all([
+          fetch(`${apiBase}/api/products`),
           fetch(`${apiBase}/api/orders`),
-          fetch(`${apiBase}/api/chat`)
+          fetch(`${apiBase}/api/chat`),
+          fetch(`${apiBase}/api/staff`)
         ]);
+        if (pRes.ok) {
+          const serverProducts = await pRes.json();
+          if (Array.isArray(serverProducts) && serverProducts.length) {
+            PRODUCTS = serverProducts;
+            renderProducts();
+          }
+        }
         if (oRes.ok) {
           const serverOrders = await oRes.json();
           if (Array.isArray(serverOrders)) state.orders = serverOrders;
@@ -1833,6 +2136,10 @@
         if (cRes.ok) {
           const serverChat = await cRes.json();
           if (Array.isArray(serverChat) && serverChat.length) state.chat = serverChat;
+        }
+        if (sRes.ok) {
+          const serverStaff = await sRes.json();
+          if (Array.isArray(serverStaff)) state.staff = serverStaff;
         }
         persist();
         updateBadges();
@@ -1862,7 +2169,9 @@
           try {
             const data = JSON.parse(event.data);
             syncFromBackend(true);
-            if (data.event === 'status_updated' && state.mode === 'client') {
+            if (data.event === 'staff_updated') {
+              checkAdminAuth();
+            } else if (data.event === 'status_updated' && state.mode === 'client') {
               const stLabel = (STATUS_META[data.status] || {}).label || data.status;
               showToast(`🔔 Buyurtma #${data.order_id}: ${stLabel}`);
               haptic('success');
@@ -1942,7 +2251,7 @@
     }
 
     // ==================== INIT ====================
-    (function init() {
+    (async function init() {
       if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
         const u = tg.initDataUnsafe.user;
         const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ');
@@ -1953,9 +2262,10 @@
       renderProducts();
       renderChat();
       updateBadges();
-      syncFromBackend(true);
+      await syncFromBackend(true);
+      await checkAdminAuth();
       connectRealtimeSocket();
-      setInterval(() => syncFromBackend(true), 6000);
+      setInterval(() => syncFromBackend(true), 12000);
     })();
   </script>
 </body>

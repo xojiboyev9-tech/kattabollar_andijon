@@ -10,7 +10,7 @@ from typing import Any, List, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -34,12 +34,141 @@ if USE_POSTGRES:
         logging.warning("psycopg topilmadi, SQLite rejimga o'tilmoqda.")
         USE_POSTGRES = False
 
+DEFAULT_PRODUCTS: list[dict[str, Any]] = [
+    {
+        "id": 1,
+        "name": 'Premium Qishki Puxovik "Milan"',
+        "category": "Kurtkalar",
+        "price": 890000,
+        "oldPrice": 1050000,
+        "badge": "TOP",
+        "sizes": ["M", "L", "XL", "2XL"],
+        "colors": ["To'q ko'k", "Qora"],
+        "img": "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=600&q=80",
+        "desc": "Suv o'tkazmaydigan mato, -20°C gacha issiqlik saqlovchi zamonaviy kurtka.",
+    },
+    {
+        "id": 2,
+        "name": 'Klassik Uchlik Kostyum "Baron"',
+        "category": "Klassika",
+        "price": 1450000,
+        "oldPrice": 1650000,
+        "badge": "NEW",
+        "sizes": ["48", "50", "52", "54"],
+        "colors": ["Qora", "Grafit"],
+        "img": "https://images.unsplash.com/photo-1594938298603-c8148c4dae35?auto=format&fit=crop&w=600&q=80",
+        "desc": "Slim-fit bichimdagi yuqori sifatli Turkiya junli klassik kostyum.",
+    },
+    {
+        "id": 3,
+        "name": 'Tabiiy Charm Loafer "Andijon Gold"',
+        "category": "Poyabzal",
+        "price": 620000,
+        "oldPrice": 720000,
+        "badge": "HIT",
+        "sizes": ["40", "41", "42", "43", "44"],
+        "colors": ["Qora", "Jigarrang"],
+        "img": "https://images.unsplash.com/photo-1614252369475-531eba835eb1?auto=format&fit=crop&w=600&q=80",
+        "desc": "100% tabiiy teri, yumshoq ortopedik taglik va nafis dizayn.",
+    },
+    {
+        "id": 4,
+        "name": "Oversize Casual Ko'ylak-Kurtka",
+        "category": "Casual",
+        "price": 430000,
+        "oldPrice": 490000,
+        "badge": "-12%",
+        "sizes": ["M", "L", "XL"],
+        "colors": ["Qora", "Xaki"],
+        "img": "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=600&q=80",
+        "desc": "Kundalik kiyish uchun qulay, qalin paxtali zamonaviy rubashka-kurtka.",
+    },
+    {
+        "id": 5,
+        "name": 'Sport Komplekt "Urban Tech"',
+        "category": "Sport",
+        "price": 540000,
+        "oldPrice": 610000,
+        "badge": "TREND",
+        "sizes": ["M", "L", "XL", "2XL"],
+        "colors": ["Qora", "Kulrang"],
+        "img": "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80",
+        "desc": "Nafas oluvchi 3-ipli trikotaj, shaklini yo'qotmaydigan sport kiyimi.",
+    },
+    {
+        "id": 6,
+        "name": 'Kashmir Palto "Executive"',
+        "category": "Klassika",
+        "price": 1290000,
+        "oldPrice": 1490000,
+        "badge": "LUXE",
+        "sizes": ["48", "50", "52", "54"],
+        "colors": ["Qora", "Kamel"],
+        "img": "https://images.unsplash.com/photo-1539533113208-f6df8cc8b543?auto=format&fit=crop&w=600&q=80",
+        "desc": "Yumshoq kashmir va jun aralashmasi, kostyum hamda casual bilan mukammal uyg'unlashadi.",
+    },
+    {
+        "id": 7,
+        "name": "Premium Chelsea Botinka",
+        "category": "Poyabzal",
+        "price": 780000,
+        "oldPrice": 890000,
+        "badge": "NEW",
+        "sizes": ["40", "41", "42", "43", "44"],
+        "colors": ["Qora"],
+        "img": "https://images.unsplash.com/photo-1638247025967-b4e38f787b76?auto=format&fit=crop&w=600&q=80",
+        "desc": "Kuz-qish mavsumi uchun sirpanmaydigan taglikli tabiiy charm botinka.",
+    },
+    {
+        "id": 8,
+        "name": "Merinos Junli Vodolazka",
+        "category": "Casual",
+        "price": 295000,
+        "oldPrice": 350000,
+        "badge": "HIT",
+        "sizes": ["M", "L", "XL", "2XL"],
+        "colors": ["Qora", "Sutrang", "To'q yashil"],
+        "img": "https://images.unsplash.com/photo-1610652492500-ded49ceeb378?auto=format&fit=crop&w=600&q=80",
+        "desc": "Badanga yoqimli, tivitlanmaydigan sifatli Turkiya trikotaji.",
+    },
+    {
+        "id": 9,
+        "name": "Premium Selvedge Jinsi Shim",
+        "category": "Casual",
+        "price": 380000,
+        "oldPrice": 440000,
+        "badge": "TOP",
+        "sizes": ["30", "32", "34", "36"],
+        "colors": ["To'q ko'k", "Qora"],
+        "img": "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=600&q=80",
+        "desc": "Elastik paxta, qulay o'tirish va mustahkam tikuv.",
+    },
+    {
+        "id": 10,
+        "name": 'Qishki Sport Krossovka "Apex"',
+        "category": "Sport",
+        "price": 590000,
+        "oldPrice": 680000,
+        "badge": "-13%",
+        "sizes": ["40", "41", "42", "43", "44"],
+        "colors": ["Qora/Oq", "Kulrang"],
+        "img": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80",
+        "desc": "Yengil amortizatsiyali taglik va qulay ichki qoplama.",
+    },
+]
+
 
 def get_pg_conn():
     conn_url = DATABASE_URL
     if conn_url.startswith("postgres://"):
         conn_url = "postgresql://" + conn_url[len("postgres://"):]
     return psycopg.connect(conn_url, row_factory=dict_row)
+
+
+def parse_env_admin_ids() -> set[str]:
+    if not ADMIN_CHAT_ID:
+        return set()
+    return {x.strip() for x in ADMIN_CHAT_ID.replace(";", ",").split(",") if x.strip()}
 
 
 def init_db() -> None:
@@ -71,9 +200,66 @@ def init_db() -> None:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS products (
+                    id SERIAL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    price INTEGER NOT NULL,
+                    old_price INTEGER NOT NULL,
+                    badge TEXT NOT NULL,
+                    sizes_json TEXT NOT NULL,
+                    colors_json TEXT NOT NULL,
+                    img TEXT NOT NULL,
+                    description TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS staff (
+                    telegram_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    added_at TEXT NOT NULL
+                )
+                """
+            )
+            cnt_row = conn.execute("SELECT COUNT(*) AS cnt FROM products").fetchone()
+            if not cnt_row or cnt_row["cnt"] == 0:
+                for p in DEFAULT_PRODUCTS:
+                    conn.execute(
+                        """
+                        INSERT INTO products
+                        (name, category, price, old_price, badge, sizes_json, colors_json, img, description)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            p["name"],
+                            p["category"],
+                            p["price"],
+                            p["oldPrice"],
+                            p["badge"],
+                            json.dumps(p["sizes"], ensure_ascii=False),
+                            json.dumps(p["colors"], ensure_ascii=False),
+                            p["img"],
+                            p["desc"],
+                        ),
+                    )
+            for adm_id in parse_env_admin_ids():
+                conn.execute(
+                    """
+                    INSERT INTO staff (telegram_id, name, role, added_at)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (telegram_id) DO NOTHING
+                    """,
+                    (adm_id, "Asosiy Admin", "owner", datetime.now().strftime("%d.%m.%Y")),
+                )
             conn.commit()
     else:
         with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS orders (
@@ -100,6 +286,61 @@ def init_db() -> None:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS products (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    price INTEGER NOT NULL,
+                    old_price INTEGER NOT NULL,
+                    badge TEXT NOT NULL,
+                    sizes_json TEXT NOT NULL,
+                    colors_json TEXT NOT NULL,
+                    img TEXT NOT NULL,
+                    description TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS staff (
+                    telegram_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    added_at TEXT NOT NULL
+                )
+                """
+            )
+            cnt_row = conn.execute("SELECT COUNT(*) AS cnt FROM products").fetchone()
+            if not cnt_row or cnt_row["cnt"] == 0:
+                for p in DEFAULT_PRODUCTS:
+                    conn.execute(
+                        """
+                        INSERT INTO products
+                        (name, category, price, old_price, badge, sizes_json, colors_json, img, description)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            p["name"],
+                            p["category"],
+                            p["price"],
+                            p["oldPrice"],
+                            p["badge"],
+                            json.dumps(p["sizes"], ensure_ascii=False),
+                            json.dumps(p["colors"], ensure_ascii=False),
+                            p["img"],
+                            p["desc"],
+                        ),
+                    )
+            for adm_id in parse_env_admin_ids():
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO staff (telegram_id, name, role, added_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (adm_id, "Asosiy Admin", "owner", datetime.now().strftime("%d.%m.%Y")),
+                )
             conn.commit()
 
 
@@ -156,7 +397,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="KATTA BOLLAR | ANDIJON Mini App API",
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
 )
 
@@ -193,6 +434,71 @@ class ChatMessage(BaseModel):
     target_telegram_id: Optional[str | int] = None
 
 
+class ProductCreate(BaseModel):
+    name: str
+    category: str
+    price: int
+    oldPrice: Optional[int] = None
+    badge: Optional[str] = "NEW"
+    sizes: List[str] = ["M", "L", "XL", "2XL"]
+    colors: List[str] = ["Qora"]
+    img: str
+    desc: Optional[str] = ""
+
+
+class StaffCreate(BaseModel):
+    telegram_id: str
+    name: str
+    role: Optional[str] = "Ishchi / Operator"
+
+
+def db_fetch_staff() -> list[dict[str, str]]:
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            rows = conn.execute("SELECT telegram_id, name, role, added_at FROM staff ORDER BY added_at ASC").fetchall()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute("SELECT telegram_id, name, role, added_at FROM staff ORDER BY rowid ASC").fetchall()
+    staff_list = [dict(r) for r in rows]
+    existing_ids = {str(s["telegram_id"]) for s in staff_list}
+    for adm_id in parse_env_admin_ids():
+        if adm_id not in existing_ids:
+            staff_list.insert(
+                0,
+                {
+                    "telegram_id": adm_id,
+                    "name": "Asosiy Admin",
+                    "role": "owner",
+                    "added_at": datetime.now().strftime("%d.%m.%Y"),
+                },
+            )
+    return staff_list
+
+
+def get_all_staff_chat_ids() -> list[str]:
+    ids = set(parse_env_admin_ids())
+    for s in db_fetch_staff():
+        tid = str(s.get("telegram_id", "")).strip()
+        if tid:
+            ids.add(tid)
+    return list(ids)
+
+
+def is_authorized_staff(telegram_id: Optional[str]) -> tuple[bool, Optional[str]]:
+    if not telegram_id:
+        return False, None
+    tid = str(telegram_id).strip()
+    if not tid:
+        return False, None
+    if tid in parse_env_admin_ids():
+        return True, "owner"
+    for s in db_fetch_staff():
+        if str(s.get("telegram_id", "")).strip() == tid:
+            return True, s.get("role", "staff")
+    return False, None
+
+
 async def send_telegram_message(
     chat_id: str | int,
     text: str,
@@ -209,6 +515,37 @@ async def send_telegram_message(
             await client.post(url, json=payload)
         except Exception as exc:
             logging.warning("Telegram sendMessage xatoligi: %s", exc)
+
+
+async def notify_all_staff(text: str, reply_markup: Optional[dict] = None) -> None:
+    targets = get_all_staff_chat_ids()
+    for chat_id in targets:
+        await send_telegram_message(chat_id, text, reply_markup=reply_markup)
+
+
+def db_fetch_products() -> list[dict[str, Any]]:
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    return [
+        {
+            "id": r["id"],
+            "name": r["name"],
+            "category": r["category"],
+            "price": r["price"],
+            "oldPrice": r["old_price"],
+            "badge": r["badge"],
+            "sizes": json.loads(r["sizes_json"]),
+            "colors": json.loads(r["colors_json"]),
+            "img": r["img"],
+            "desc": r["description"],
+        }
+        for r in rows
+    ]
 
 
 def db_fetch_orders() -> list[dict[str, Any]]:
@@ -254,7 +591,6 @@ def db_insert_chat(sender: str, text: str, time_str: str) -> None:
 
 
 def db_get_latest_customer_tg_id() -> Optional[int | str]:
-    """Oxirgi zakaz bergan mijozning Telegram ID sini topadi (admin javob yozganda yuborish uchun)."""
     orders = db_fetch_orders()
     for o in orders:
         tg_id = (o.get("customer") or {}).get("telegram_id")
@@ -275,6 +611,154 @@ async def health() -> dict[str, str]:
         "brand": "KATTA BOLLAR | ANDIJON",
         "database": "postgresql" if USE_POSTGRES else "sqlite",
     }
+
+
+@app.get("/api/auth/check")
+async def check_auth(telegram_id: Optional[str] = Query(default=None)) -> dict[str, Any]:
+    is_admin, role = is_authorized_staff(telegram_id)
+    return {
+        "is_admin": is_admin,
+        "role": role,
+        "telegram_id": telegram_id,
+    }
+
+
+@app.get("/api/staff")
+async def list_staff() -> list[dict[str, str]]:
+    return db_fetch_staff()
+
+
+@app.post("/api/staff")
+async def add_staff(member: StaffCreate) -> dict[str, Any]:
+    tid = member.telegram_id.strip()
+    if not tid:
+        raise HTTPException(status_code=400, detail="Telegram ID bo'sh bo'lishi mumkin emas")
+    added_at = datetime.now().strftime("%d.%m.%Y")
+    role = (member.role or "Ishchi / Operator").strip()
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO staff (telegram_id, name, role, added_at)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (telegram_id) DO UPDATE SET
+                    name = EXCLUDED.name,
+                    role = EXCLUDED.role
+                """,
+                (tid, member.name.strip(), role, added_at),
+            )
+            conn.commit()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO staff (telegram_id, name, role, added_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (tid, member.name.strip(), role, added_at),
+            )
+            conn.commit()
+
+    await send_telegram_message(
+        tid,
+        f"🛡️ <b>KATTA BOLLAR | ANDIJON</b>\nSiz do'kon Mini App tizimiga <b>{role}</b> sifatida biriktirildingiz! Endi Mini App ichida Admin panel sizga avtomatik ochiladi.",
+    )
+    await ws_manager.broadcast({"event": "staff_updated"})
+    return {"ok": True, "staff": db_fetch_staff()}
+
+
+@app.delete("/api/staff/{telegram_id}")
+async def remove_staff(telegram_id: str) -> dict[str, Any]:
+    tid = telegram_id.strip()
+    if tid in parse_env_admin_ids():
+        raise HTTPException(status_code=400, detail="Asosiy adminni o'chirib bo'lmaydi")
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            conn.execute("DELETE FROM staff WHERE telegram_id = %s", (tid,))
+            conn.commit()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("DELETE FROM staff WHERE telegram_id = ?", (tid,))
+            conn.commit()
+    await ws_manager.broadcast({"event": "staff_updated"})
+    return {"ok": True, "staff": db_fetch_staff()}
+
+
+@app.get("/api/products")
+async def list_products() -> list[dict[str, Any]]:
+    return db_fetch_products()
+
+
+@app.post("/api/products")
+async def create_product(prod: ProductCreate) -> dict[str, Any]:
+    old_price = prod.oldPrice if (prod.oldPrice and prod.oldPrice > prod.price) else int(prod.price * 1.15)
+    badge = (prod.badge or "NEW").strip()
+    sizes = [s.strip() for s in prod.sizes if s.strip()] or ["M", "L", "XL", "2XL"]
+    colors = [c.strip() for c in prod.colors if c.strip()] or ["Qora"]
+    desc = (prod.desc or f"{prod.name} — yuqori sifatli premium mahsulot.").strip()
+
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO products
+                (name, category, price, old_price, badge, sizes_json, colors_json, img, description)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    prod.name.strip(),
+                    prod.category.strip(),
+                    prod.price,
+                    old_price,
+                    badge,
+                    json.dumps(sizes, ensure_ascii=False),
+                    json.dumps(colors, ensure_ascii=False),
+                    prod.img,
+                    desc,
+                ),
+            ).fetchone()
+            new_id = row["id"] if row else 0
+            conn.commit()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO products
+                (name, category, price, old_price, badge, sizes_json, colors_json, img, description)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    prod.name.strip(),
+                    prod.category.strip(),
+                    prod.price,
+                    old_price,
+                    badge,
+                    json.dumps(sizes, ensure_ascii=False),
+                    json.dumps(colors, ensure_ascii=False),
+                    prod.img,
+                    desc,
+                ),
+            )
+            new_id = cur.lastrowid
+            conn.commit()
+
+    await ws_manager.broadcast({"event": "products_updated"})
+    return {"ok": True, "id": new_id, "products": db_fetch_products()}
+
+
+@app.delete("/api/products/{product_id}")
+async def delete_product(product_id: int) -> dict[str, Any]:
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            conn.execute("DELETE FROM products WHERE id = %s", (product_id,))
+            conn.commit()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("DELETE FROM products WHERE id = ?", (product_id,))
+            conn.commit()
+    await ws_manager.broadcast({"event": "products_updated"})
+    return {"ok": True, "products": db_fetch_products()}
 
 
 @app.websocket("/ws")
@@ -371,8 +855,7 @@ async def create_order(order: OrderPayload) -> dict[str, Any]:
             ],
         ]
     }
-    if ADMIN_CHAT_ID:
-        await send_telegram_message(ADMIN_CHAT_ID, admin_text, reply_markup=inline_kb)
+    await notify_all_staff(admin_text, reply_markup=inline_kb)
 
     tg_user_id = order.customer.get("telegram_id")
     if tg_user_id:
@@ -451,8 +934,8 @@ async def get_chat() -> list[dict[str, str]]:
 async def post_chat(msg: ChatMessage) -> dict[str, bool]:
     db_insert_chat(msg.sender, msg.text, msg.time)
 
-    if msg.sender == "user" and ADMIN_CHAT_ID:
-        await send_telegram_message(ADMIN_CHAT_ID, f"💬 <b>Mijozdan yangi xabar:</b>\n{msg.text}")
+    if msg.sender == "user":
+        await notify_all_staff(f"💬 <b>Mijozdan yangi xabar:</b>\n{msg.text}")
     elif msg.sender == "admin":
         target_id = msg.target_telegram_id or db_get_latest_customer_tg_id()
         if target_id:
@@ -476,4 +959,3 @@ if __name__ == "__main__":
     except ValueError:
         port = 8000
     uvicorn.run("server:app", host="0.0.0.0", port=port)
-
