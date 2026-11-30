@@ -946,14 +946,26 @@
       <!-- Stories / Highlights -->
       <div class="stories-row" id="storiesRow"></div>
 
-      <!-- Search -->
-      <div class="search-box liquid-glass">
-        <span>🔍</span>
-        <input id="searchInput" type="text" placeholder="Kurtka, kostyum, poyabzal qidirish..." oninput="renderProducts()" />
+      <!-- Search & Sort Row -->
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <div class="search-box liquid-glass" style="flex:1; margin-bottom:0;">
+          <span>🔍</span>
+          <input id="searchInput" type="text" placeholder="Kurtka, kostyum, poyabzal..." oninput="renderProducts()" />
+        </div>
+        <select id="sortSelect" class="glass-select liquid-glass" style="width:136px; height:46px; border-radius:999px; padding:0 12px; font-size:12px; font-weight:600;" onchange="setSortBy(this.value)">
+          <option value="popular">🔥 Ommabop</option>
+          <option value="new">✨ Yangilari</option>
+          <option value="price_asc">⬆️ Arzonroq</option>
+          <option value="price_desc">⬇️ Qimmatroq</option>
+          <option value="discount">🏷️ Chegirma</option>
+        </select>
       </div>
 
       <!-- Category Filters -->
-      <div class="filter-row" id="categoryRow"></div>
+      <div class="filter-row" id="categoryRow" style="padding-bottom:8px;"></div>
+
+      <!-- Quick Size Filter Row -->
+      <div class="filter-row" id="sizeFilterRow" style="padding-bottom:14px;"></div>
 
       <!-- Product Grid -->
       <div class="products-grid" id="productsGrid"></div>
@@ -1047,10 +1059,19 @@
     <section id="view-admin" class="view">
       <div class="kpi-grid" id="adminKpis"></div>
 
-      <!-- 1. YANGI TOVAR QO'SHISH VA RASMLARNI TO'G'RIDAN-TO'G'RI YUKLASH -->
+      <!-- 0. TOVARLAR VA SAVDO TAHLILI (ANALYTICS) -->
       <div class="panel-card liquid-glass">
         <div class="panel-title">
-          <span>🧥 Tovarlar va rasm qo'shish</span>
+          <span>📊 Tovarlar va Savdo Tahlili</span>
+          <span style="font-size:11px; color:var(--gold-bright);">Real-time</span>
+        </div>
+        <div id="adminAnalyticsBox"></div>
+      </div>
+
+      <!-- 1. YANGI TOVAR QO'SHISH / TAHRIRLASH VA RASMLARNI TO'G'RIDAN-TO'G'RI YUKLASH -->
+      <div class="panel-card liquid-glass" id="adminProductFormCard">
+        <div class="panel-title">
+          <span id="prodFormTitle">🧥 Tovarlar va rasm qo'shish</span>
           <span id="adminProductsCount" style="font-size:11.5px; color:var(--gold-bright);"></span>
         </div>
         <div class="form-group">
@@ -1066,6 +1087,7 @@
               <option value="Sport">Sport</option>
               <option value="Kurtkalar">Kurtkalar</option>
               <option value="Poyabzal">Poyabzal</option>
+              <option value="Aksessuarlar">Aksessuarlar</option>
             </select>
           </div>
           <div class="form-group">
@@ -1108,13 +1130,18 @@
           <label class="form-label">Qisqacha tavsif</label>
           <textarea id="prodDescInput" rows="2" class="glass-textarea" placeholder="Mato sifati, bichimi va mavsumi haqida..."></textarea>
         </div>
-        <button class="liquid-btn gold" style="width:100%; height:44px; border-radius:14px; margin-bottom:14px;" onclick="addNewProduct()">
-          ➕ Tovarni do'konga qo'shish
-        </button>
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <button id="prodSubmitBtn" class="liquid-btn gold" style="flex:1; height:44px; border-radius:14px;" onclick="saveProductForm()">
+            ➕ Tovarni do'konga qo'shish
+          </button>
+          <button id="prodCancelEditBtn" class="liquid-btn" style="display:none; padding:0 14px; height:44px; border-radius:14px;" onclick="cancelEditProduct()">
+            Bekor qilish
+          </button>
+        </div>
 
         <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
-          <div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px; font-weight:600;">Mavjud tovarlar ro'yxati:</div>
-          <div id="adminProductsList" style="max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+          <div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px; font-weight:600;">Mavjud tovarlar ro'yxati (Tahrirlash / O'chirish):</div>
+          <div id="adminProductsList" style="max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
         </div>
       </div>
 
@@ -1283,7 +1310,9 @@
       favs: 'kb_lg_favs_v1',
       orders: 'kb_lg_orders_v1',
       chat: 'kb_lg_chat_v1',
-      cfg: 'kb_lg_cfg_v1'
+      cfg: 'kb_lg_cfg_v1',
+      tgUid: 'kb_lg_tg_uid_v1',
+      tgUname: 'kb_lg_tg_uname_v1'
     };
 
     let state = {
@@ -1292,9 +1321,13 @@
       isAdmin: false,
       adminRole: null,
       autoOpenedAdmin: false,
+      editingProductId: null,
       staff: [],
       uploadedImgData: '',
       category: 'Barchasi',
+      sizeFilter: 'Barchasi',
+      sortBy: 'popular',
+      orderStatusFilter: 'all',
       promoCode: '',
       cart: JSON.parse(localStorage.getItem(STORAGE_KEYS.cart) || '[]'),
       favs: JSON.parse(localStorage.getItem(STORAGE_KEYS.favs) || '[]'),
@@ -1306,11 +1339,44 @@
     };
 
     function getCurrentTelegramId() {
+      // 1. Check Telegram WebApp initDataUnsafe
       if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
-        return String(tg.initDataUnsafe.user.id);
+        const uid = String(tg.initDataUnsafe.user.id);
+        localStorage.setItem(STORAGE_KEYS.tgUid, uid);
+        const u = tg.initDataUnsafe.user;
+        const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ');
+        if (fullName) localStorage.setItem(STORAGE_KEYS.tgUname, fullName);
+        return uid;
       }
+      // 2. Check raw tg.initData or URL hash #tgWebAppData (fallback for Menu Button / Bottom Keyboard)
+      try {
+        const rawInit = (tg && tg.initData) || new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData') || '';
+        if (rawInit) {
+          const userStr = new URLSearchParams(rawInit).get('user');
+          if (userStr) {
+            const parsedUser = JSON.parse(userStr);
+            if (parsedUser && parsedUser.id) {
+              const uid = String(parsedUser.id);
+              localStorage.setItem(STORAGE_KEYS.tgUid, uid);
+              const fullName = [parsedUser.first_name, parsedUser.last_name].filter(Boolean).join(' ');
+              if (fullName) localStorage.setItem(STORAGE_KEYS.tgUname, fullName);
+              return uid;
+            }
+          }
+        }
+      } catch (e) {}
+      // 3. Check URL query params (?uid=... or ?admin_id=...) passed by bot.py ReplyKeyboard button
       const params = new URLSearchParams(window.location.search);
-      if (params.get('admin_id')) return params.get('admin_id').trim();
+      const qUid = params.get('uid') || params.get('admin_id');
+      if (qUid) {
+        const cleanUid = qUid.trim();
+        localStorage.setItem(STORAGE_KEYS.tgUid, cleanUid);
+        if (params.get('uname')) localStorage.setItem(STORAGE_KEYS.tgUname, params.get('uname').trim());
+        return cleanUid;
+      }
+      // 4. Fallback to cached Telegram ID in same Telegram WebView localStorage
+      const cachedUid = localStorage.getItem(STORAGE_KEYS.tgUid);
+      if (cachedUid) return cachedUid;
       return null;
     }
 
@@ -1394,9 +1460,13 @@
       setAdminMode(state.mode === 'client');
     }
 
-    // ==================== STORIES ====================
+    // ==================== STORIES & SIZE CALCULATOR ====================
     function renderStories() {
-      document.getElementById('storiesRow').innerHTML = STORIES.map(s => `
+      const allStories = [
+        { id: 'size_calc', icon: '📏', label: 'O\'lcham', title: 'Aqlli O\'lcham Topish', desc: 'Bo\'yingiz va vazningizni kiriting — sizga eng mos kiyim o\'lchamini hisoblab beramiz.' },
+        ...STORIES
+      ];
+      document.getElementById('storiesRow').innerHTML = allStories.map(s => `
         <div class="story-item" onclick="openStory('${s.id}')">
           <div class="story-ring"><div class="story-inner">${s.icon}</div></div>
           <span class="story-label">${s.label}</span>
@@ -1406,6 +1476,10 @@
 
     function openStory(id) {
       haptic('light');
+      if (id === 'size_calc') {
+        openSizeFinderModal();
+        return;
+      }
       const s = STORIES.find(x => x.id === id);
       if (!s) return;
       document.getElementById('storyModalBody').innerHTML = `
@@ -1417,12 +1491,83 @@
       document.getElementById('storyModal').classList.add('open');
     }
 
-    // ==================== CATALOG & QUICK VIEW ====================
+    function openSizeFinderModal() {
+      document.getElementById('storyModalBody').innerHTML = `
+        <div style="font-size:42px; margin-bottom:8px;">📏</div>
+        <h2 style="font-family:'Playfair Display',serif; font-size:20px; margin-bottom:6px;">O'lcham Kalkulyatori</h2>
+        <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:14px;">Bo'yingiz va vazningizga qarab kiyim hamda kostyum o'lchamingizni aniqlang:</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; margin-bottom:12px;">
+          <div>
+            <label class="form-label">Bo'yingiz (sm)</label>
+            <input id="calcHeight" type="number" class="glass-input" placeholder="178" value="178" oninput="calculateRecommendedSize()" />
+          </div>
+          <div>
+            <label class="form-label">Vazningiz (kg)</label>
+            <input id="calcWeight" type="number" class="glass-input" placeholder="76" value="76" oninput="calculateRecommendedSize()" />
+          </div>
+        </div>
+        <div id="calcResultBox" class="panel-card liquid-glass" style="padding:12px; margin-bottom:14px; background:rgba(212,175,106,0.14); border-color:rgba(242,213,155,0.4);"></div>
+        <div style="display:flex; gap:8px;">
+          <button id="applyCalcSizeBtn" class="liquid-btn gold" style="flex:1; height:44px; border-radius:14px;" onclick=" closeModal('storyModal')">Mos tovarlarni ko'rish</button>
+          <button class="liquid-btn" style="padding:0 14px; height:44px; border-radius:14px;" onclick="closeModal('storyModal')">Yopish</button>
+        </div>
+      `;
+      calculateRecommendedSize();
+      document.getElementById('storyModal').classList.add('open');
+    }
+
+    function calculateRecommendedSize() {
+      const h = parseInt((document.getElementById('calcHeight') || {}).value || '178', 10);
+      const w = parseInt((document.getElementById('calcWeight') || {}).value || '76', 10);
+      let letter = 'L';
+      let suit = '50';
+      let jeans = '32';
+      if (w < 66) { letter = 'M'; suit = '48'; jeans = '30'; }
+      else if (w <= 78) { letter = 'L'; suit = '50'; jeans = '32'; }
+      else if (w <= 90) { letter = 'XL'; suit = '52'; jeans = '34'; }
+      else { letter = '2XL'; suit = '54'; jeans = '36'; }
+      if (h > 186 && letter === 'M') letter = 'L';
+      if (h > 190 && letter === 'L') letter = 'XL';
+
+      const box = document.getElementById('calcResultBox');
+      if (box) {
+        box.innerHTML = `
+          <div style="font-size:12px; color:var(--text-secondary);">Sizga tavsiya etiladigan o'lchamlar:</div>
+          <div style="font-size:18px; font-weight:800; color:var(--gold-bright); margin-top:4px;">
+            Kurtka/Casual: ${letter} • Kostyum: ${suit} • Shim: ${jeans}
+          </div>
+        `;
+      }
+      const btn = document.getElementById('applyCalcSizeBtn');
+      if (btn) {
+        btn.onclick = () => {
+          setSizeFilter(letter);
+          closeModal('storyModal');
+          showToast(`📏 ${letter} o'lchamdagi tovarlar saralandi`);
+        };
+      }
+    }
+
+    // ==================== CATALOG, SORTING, SIZE FILTER & QUICK VIEW ====================
     function renderCategories() {
-      const cats = ['Barchasi', 'Klassika', 'Casual', 'Sport', 'Kurtkalar', 'Poyabzal'];
-      document.getElementById('categoryRow').innerHTML = cats.map(c => `
+      const dynamicCats = Array.from(new Set(PRODUCTS.map(p => p.category).filter(Boolean)));
+      const baseCats = ['Barchasi', '❤️ Sevimlilar', '🏷️ Aksiya', 'Klassika', 'Casual', 'Sport', 'Kurtkalar', 'Poyabzal'];
+      dynamicCats.forEach(c => { if (!baseCats.includes(c)) baseCats.push(c); });
+
+      document.getElementById('categoryRow').innerHTML = baseCats.map(c => `
         <button class="liquid-btn filter-pill ${state.category === c ? 'active' : ''}" onclick="setCategory('${c}')">${c}</button>
       `).join('');
+
+      const sizes = ['Barchasi', 'M', 'L', 'XL', '2XL', '48', '50', '52', '54', '40', '41', '42', '43', '44', '30', '32', '34', '36'];
+      const sizeRow = document.getElementById('sizeFilterRow');
+      if (sizeRow) {
+        sizeRow.innerHTML = `<button class="liquid-btn filter-pill" style="font-size:11.5px; border-color:rgba(242,213,155,0.45); color:var(--gold-bright);" onclick="openSizeFinderModal()">📏 O'lcham topish</button>` +
+          sizes.map(s => `
+            <button class="liquid-btn filter-pill ${state.sizeFilter === s ? 'active' : ''}" style="height:30px; padding:0 11px; font-size:11.5px;" onclick="setSizeFilter('${s}')">
+              ${s === 'Barchasi' ? 'Barcha o\'lcham' : s}
+            </button>
+          `).join('');
+      }
     }
 
     function setCategory(cat) {
@@ -1432,17 +1577,58 @@
       renderProducts();
     }
 
+    function setSizeFilter(sz) {
+      haptic('light');
+      state.sizeFilter = sz;
+      renderCategories();
+      renderProducts();
+    }
+
+    function setSortBy(sortVal) {
+      haptic('light');
+      state.sortBy = sortVal;
+      renderProducts();
+    }
+
+    function getDiscountPercent(p) {
+      if (!p.oldPrice || p.oldPrice <= p.price) return 0;
+      return Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
+    }
+
     function renderProducts() {
       const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-      const filtered = PRODUCTS.filter(p => {
-        const matchCat = state.category === 'Barchasi' || p.category === state.category;
-        const matchQ = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-        return matchCat && matchQ;
+      let filtered = PRODUCTS.filter(p => {
+        let matchCat = true;
+        if (state.category === '❤️ Sevimlilar') {
+          matchCat = state.favs.includes(p.id);
+        } else if (state.category === '🏷️ Aksiya') {
+          matchCat = getDiscountPercent(p) >= 10 || String(p.badge || '').includes('%');
+        } else if (state.category !== 'Barchasi') {
+          matchCat = p.category === state.category;
+        }
+        const matchSize = state.sizeFilter === 'Barchasi' || (Array.isArray(p.sizes) && p.sizes.includes(state.sizeFilter));
+        const matchQ = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q);
+        return matchCat && matchSize && matchQ;
       });
+
+      if (state.sortBy === 'price_asc') {
+        filtered.sort((a, b) => a.price - b.price);
+      } else if (state.sortBy === 'price_desc') {
+        filtered.sort((a, b) => b.price - a.price);
+      } else if (state.sortBy === 'new') {
+        filtered.sort((a, b) => b.id - a.id);
+      } else if (state.sortBy === 'discount') {
+        filtered.sort((a, b) => getDiscountPercent(b) - getDiscountPercent(a));
+      }
 
       const grid = document.getElementById('productsGrid');
       if (!filtered.length) {
-        grid.innerHTML = `<div class="panel-card liquid-glass" style="grid-column:1/-1; text-align:center; color:var(--text-secondary);">Mahsulot topilmadi</div>`;
+        grid.innerHTML = `
+          <div class="panel-card liquid-glass" style="grid-column:1/-1; text-align:center; padding:24px 14px; color:var(--text-secondary);">
+            <div style="font-size:32px; margin-bottom:8px;">🔍</div>
+            <div>Tanlangan filtr bo'yicha tovar topilmadi</div>
+            <button class="liquid-btn gold" style="margin-top:12px; padding:8px 16px; border-radius:999px; font-size:12px;" onclick="state.category='Barchasi'; state.sizeFilter='Barchasi'; document.getElementById('searchInput').value=''; renderCategories(); renderProducts();">Barcha tovarlarni ko'rsatish</button>
+          </div>`;
         return;
       }
 
@@ -1450,18 +1636,26 @@
         const isFav = state.favs.includes(p.id);
         const firstSize = (p.sizes && p.sizes[0]) || 'L';
         const firstColor = (p.colors && p.colors[0]) || 'Qora';
+        const disc = getDiscountPercent(p);
+        const sizesPreview = (p.sizes || []).slice(0, 4).join(' · ');
         return `
           <article class="product-card liquid-glass" onclick="openProductModal(${p.id})">
             <div class="product-media">
               <img src="${p.img}" alt="${p.name}" loading="lazy" />
-              <span class="product-badge">${p.badge || 'NEW'}</span>
+              <span class="product-badge">${p.badge || (disc ? `-${disc}%` : 'NEW')}</span>
               <button class="liquid-btn fav-btn ${isFav ? 'is-fav' : ''}" onclick="event.stopPropagation(); toggleFav(${p.id})">
                 ${isFav ? '♥' : '♡'}
               </button>
             </div>
             <div class="product-body">
-              <span class="product-cat">${p.category}</span>
+              <div class="row-between">
+                <span class="product-cat">${p.category}</span>
+                ${disc > 0 ? `<span style="font-size:10px; color:var(--success); font-weight:700;">-${disc}%</span>` : ''}
+              </div>
               <h3 class="product-title">${p.name}</h3>
+              <div style="font-size:10.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                📏 ${sizesPreview}
+              </div>
               <div class="product-footer">
                 <div>
                   <span class="product-price">${formatPrice(p.price)}</span>
@@ -1480,6 +1674,7 @@
       if (state.favs.includes(id)) state.favs = state.favs.filter(x => x !== id);
       else state.favs.push(id);
       persist();
+      renderCategories();
       renderProducts();
     }
 
@@ -1490,17 +1685,23 @@
       const p = PRODUCTS.find(x => x.id === id);
       if (!p) return;
       modalSelection = { size: (p.sizes && p.sizes[0]) || 'L', color: (p.colors && p.colors[0]) || 'Qora' };
+      const related = PRODUCTS.filter(x => x.id !== p.id && x.category === p.category).slice(0, 3);
 
       const renderBody = () => {
+        const disc = getDiscountPercent(p);
         document.getElementById('productModalBody').innerHTML = `
-          <div style="position:relative; border-radius:20px; overflow:hidden; height:240px; margin-bottom:14px;">
+          <div style="position:relative; border-radius:20px; overflow:hidden; height:250px; margin-bottom:14px;">
             <img src="${p.img}" alt="${p.name}" style="width:100%; height:100%; object-fit:cover;" />
             <button class="liquid-btn icon-pill" style="position:absolute; top:10px; right:10px;" onclick="closeModal('productModal')">✕</button>
+            ${disc > 0 ? `<span class="product-badge" style="top:12px; left:12px; background:rgba(52,211,153,0.25); color:#6ee7b7; border-color:rgba(52,211,153,0.5);">Tejamkorlik: ${formatPrice(p.oldPrice - p.price)} (-${disc}%)</span>` : ''}
           </div>
-          <span class="product-cat">${p.category}</span>
+          <div class="row-between">
+            <span class="product-cat">${p.category}</span>
+            <button class="liquid-btn" style="padding:4px 10px; border-radius:999px; font-size:11px;" onclick="closeModal('productModal'); openSizeFinderModal();">📏 O'lcham jadvali</button>
+          </div>
           <h2 style="font-size:19px; font-weight:700; margin:4px 0 6px;">${p.name}</h2>
           <div style="display:flex; align-items:baseline; gap:10px; margin-bottom:10px;">
-            <strong style="font-size:18px; color:var(--gold-bright);">${formatPrice(p.price)}</strong>
+            <strong style="font-size:19px; color:var(--gold-bright);">${formatPrice(p.price)}</strong>
             <span style="font-size:13px; color:var(--text-muted); text-decoration:line-through;">${formatPrice(p.oldPrice)}</span>
           </div>
           <p style="font-size:13px; color:var(--text-secondary); line-height:1.45; margin-bottom:14px;">${p.desc || ''}</p>
@@ -1519,9 +1720,29 @@
             </div>
           </div>
 
-          <button class="liquid-btn gold" style="width:100%; height:48px; border-radius:16px; font-size:15px;" onclick="addToCart(${p.id}, modalSelection.size, modalSelection.color); closeModal('productModal');">
-            🛍️ Savatga qo'shish
-          </button>
+          <div style="display:flex; gap:8px; margin-bottom:${related.length ? '16px' : '0'};">
+            <button class="liquid-btn" style="flex:1; height:48px; border-radius:16px; font-size:14px;" onclick="addToCart(${p.id}, modalSelection.size, modalSelection.color); closeModal('productModal');">
+              🛍️ Savatga
+            </button>
+            <button class="liquid-btn gold" style="flex:1.2; height:48px; border-radius:16px; font-size:14px;" onclick="addToCart(${p.id}, modalSelection.size, modalSelection.color); closeModal('productModal'); switchView('cart');">
+              ⚡ Hozir xarid qilish
+            </button>
+          </div>
+
+          ${related.length ? `
+            <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:12px;">
+              <span class="form-label">O'xshash tovarlar (${p.category}):</span>
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px;">
+                ${related.map(r => `
+                  <div style="cursor:pointer; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:6px;" onclick="openProductModal(${r.id})">
+                    <img src="${r.img}" alt="" style="width:100%; height:64px; object-fit:cover; border-radius:8px; margin-bottom:4px;" />
+                    <div style="font-size:10.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.name}</div>
+                    <div style="font-size:10.5px; color:var(--gold-bright); font-weight:700;">${formatPrice(r.price)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         `;
       };
 
@@ -1546,7 +1767,7 @@
       if (!p) return;
       const existing = state.cart.find(i => i.id === productId && i.size === size && i.color === color);
       if (existing) existing.qty += 1;
-      else state.cart.push({ id: p.id, name: p.name, price: p.price, img: p.img, size, color, qty: 1 });
+      else state.cart.push({ id: p.id, name: p.name, price: p.price, img: p.img, size, color, qty: 1, category: p.category });
       persist();
       updateBadges();
       showToast(`"${p.name}" savatga qo'shildi`);
@@ -1645,6 +1866,7 @@
 
       const totals = getCartTotals();
       const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+      const resolvedTgId = tgUser ? tgUser.id : getCurrentTelegramId();
 
       const order = {
         id: 'KB-' + Math.floor(100000 + Math.random() * 900000),
@@ -1653,7 +1875,7 @@
         customer: {
           name,
           phone,
-          telegram_id: tgUser ? tgUser.id : null,
+          telegram_id: resolvedTgId ? Number(resolvedTgId) || resolvedTgId : null,
           username: tgUser ? tgUser.username : null
         },
         branch: document.getElementById('orderBranch').value,
@@ -1792,7 +2014,7 @@
       }
     }
 
-    // ==================== ADMIN PANEL: PRODUCTS, IMAGES & STAFF ====================
+    // ==================== ADMIN PANEL: ANALYTICS, PRODUCTS, IMAGES & STAFF ====================
     function handleProductImageUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -1826,7 +2048,48 @@
       reader.readAsDataURL(file);
     }
 
-    async function addNewProduct() {
+    function startEditProduct(productId) {
+      const p = PRODUCTS.find(x => x.id === productId);
+      if (!p) return;
+      haptic('light');
+      state.editingProductId = p.id;
+      document.getElementById('prodFormTitle').textContent = `✏️ Tahrirlash: ${p.name}`;
+      document.getElementById('prodNameInput').value = p.name || '';
+      document.getElementById('prodCatInput').value = p.category || 'Klassika';
+      document.getElementById('prodBadgeInput').value = p.badge || 'NEW';
+      document.getElementById('prodPriceInput').value = p.price || '';
+      document.getElementById('prodOldPriceInput').value = p.oldPrice || '';
+      document.getElementById('prodSizesInput').value = (p.sizes || []).join(', ');
+      document.getElementById('prodColorsInput').value = (p.colors || []).join(', ');
+      document.getElementById('prodImgUrlInput').value = p.img && !p.img.startsWith('data:') ? p.img : '';
+      document.getElementById('prodDescInput').value = p.desc || '';
+      state.uploadedImgData = p.img && p.img.startsWith('data:') ? p.img : '';
+      const preview = document.getElementById('prodImgPreview');
+      if (preview && p.img) {
+        preview.src = p.img;
+        preview.style.display = 'block';
+      }
+      document.getElementById('prodSubmitBtn').textContent = '💾 O\'zgarishlarni saqlash';
+      document.getElementById('prodCancelEditBtn').style.display = 'inline-flex';
+      document.getElementById('adminProductFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cancelEditProduct() {
+      state.editingProductId = null;
+      state.uploadedImgData = '';
+      document.getElementById('prodFormTitle').textContent = '🧥 Tovarlar va rasm qo\'shish';
+      document.getElementById('prodNameInput').value = '';
+      document.getElementById('prodPriceInput').value = '';
+      document.getElementById('prodOldPriceInput').value = '';
+      document.getElementById('prodImgUrlInput').value = '';
+      document.getElementById('prodDescInput').value = '';
+      const preview = document.getElementById('prodImgPreview');
+      if (preview) preview.style.display = 'none';
+      document.getElementById('prodSubmitBtn').textContent = '➕ Tovarni do\'konga qo\'shish';
+      document.getElementById('prodCancelEditBtn').style.display = 'none';
+    }
+
+    async function saveProductForm() {
       const name = document.getElementById('prodNameInput').value.trim();
       const category = document.getElementById('prodCatInput').value;
       const badge = document.getElementById('prodBadgeInput').value.trim() || 'NEW';
@@ -1837,7 +2100,11 @@
       const urlImg = document.getElementById('prodImgUrlInput').value.trim();
       const desc = document.getElementById('prodDescInput').value.trim();
 
-      const finalImg = state.uploadedImgData || urlImg;
+      let finalImg = state.uploadedImgData || urlImg;
+      if (!finalImg && state.editingProductId) {
+        const existing = PRODUCTS.find(x => x.id === state.editingProductId);
+        if (existing) finalImg = existing.img;
+      }
       if (!name || !price) {
         showToast('⚠️ Tovar nomi va narxini kiriting');
         return;
@@ -1860,10 +2127,12 @@
       };
 
       const apiBase = getApiBase();
+      const isEdit = Boolean(state.editingProductId);
       if (apiBase !== null) {
         try {
-          const res = await fetch(`${apiBase}/api/products`, {
-            method: 'POST',
+          const endpoint = isEdit ? `${apiBase}/api/products/${state.editingProductId}` : `${apiBase}/api/products`;
+          const res = await fetch(endpoint, {
+            method: isEdit ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
@@ -1873,20 +2142,18 @@
           }
         } catch (e) {}
       } else {
-        PRODUCTS.unshift({ id: Date.now(), ...payload });
+        if (isEdit) {
+          const idx = PRODUCTS.findIndex(x => x.id === state.editingProductId);
+          if (idx > -1) PRODUCTS[idx] = { id: state.editingProductId, ...payload };
+        } else {
+          PRODUCTS.unshift({ id: Date.now(), ...payload });
+        }
       }
 
-      document.getElementById('prodNameInput').value = '';
-      document.getElementById('prodPriceInput').value = '';
-      document.getElementById('prodOldPriceInput').value = '';
-      document.getElementById('prodImgUrlInput').value = '';
-      document.getElementById('prodDescInput').value = '';
-      state.uploadedImgData = '';
-      const preview = document.getElementById('prodImgPreview');
-      if (preview) preview.style.display = 'none';
-
+      cancelEditProduct();
       haptic('success');
-      showToast('✅ Yangi tovar qo\'shildi!');
+      showToast(isEdit ? '✅ Tovar yangilandi!' : '✅ Yangi tovar qo\'shildi!');
+      renderCategories();
       renderProducts();
       renderAdmin();
     }
@@ -1906,6 +2173,7 @@
         PRODUCTS = PRODUCTS.filter(p => p.id !== productId);
       }
       showToast('🗑️ Tovar o\'chirildi');
+      renderCategories();
       renderProducts();
       renderAdmin();
     }
@@ -1959,18 +2227,181 @@
       }
     }
 
+    function computeMarketplaceAnalytics() {
+      const activeOrders = state.orders.filter(o => o.status !== 'cancelled');
+      const totalRevenue = activeOrders.reduce((s, o) => s + (o.totals ? Number(o.totals.total || 0) : 0), 0);
+      const avgOrderValue = activeOrders.length ? Math.round(totalRevenue / activeOrders.length) : 0;
+
+      // Top Products, Categories, Sizes, Branches, Payments
+      const prodStats = {};
+      const catStats = {};
+      const sizeStats = {};
+      const branchStats = {};
+      const payStats = {};
+      let totalItemsSold = 0;
+
+      // Initialize all catalog products with 0 sold so we can also analyze catalog coverage
+      PRODUCTS.forEach(p => {
+        prodStats[p.name] = { name: p.name, category: p.category, qty: 0, revenue: 0, price: p.price, img: p.img };
+        catStats[p.category] = catStats[p.category] || { category: p.category, countInCatalog: 0, soldQty: 0, revenue: 0 };
+        catStats[p.category].countInCatalog += 1;
+      });
+
+      activeOrders.forEach(o => {
+        const br = o.branch || 'Noma\'lum';
+        branchStats[br] = (branchStats[br] || 0) + 1;
+        const py = o.payment || 'Naqd';
+        payStats[py] = (payStats[py] || 0) + 1;
+
+        (o.items || []).forEach(it => {
+          const qty = Number(it.qty || 1);
+          const rev = Number(it.price || 0) * qty;
+          totalItemsSold += qty;
+
+          const pName = it.name || 'Tovar';
+          if (!prodStats[pName]) {
+            const found = PRODUCTS.find(x => x.id === it.id || x.name === pName);
+            prodStats[pName] = {
+              name: pName,
+              category: (found && found.category) || it.category || 'Umumiy',
+              qty: 0,
+              revenue: 0,
+              price: it.price || 0,
+              img: it.img || (found && found.img) || ''
+            };
+          }
+          prodStats[pName].qty += qty;
+          prodStats[pName].revenue += rev;
+
+          const cat = prodStats[pName].category;
+          if (!catStats[cat]) catStats[cat] = { category: cat, countInCatalog: 0, soldQty: 0, revenue: 0 };
+          catStats[cat].soldQty += qty;
+          catStats[cat].revenue += rev;
+
+          if (it.size) {
+            sizeStats[it.size] = (sizeStats[it.size] || 0) + qty;
+          }
+        });
+      });
+
+      const topProducts = Object.values(prodStats)
+        .sort((a, b) => b.revenue - a.revenue || b.qty - a.qty)
+        .slice(0, 5);
+
+      const categories = Object.values(catStats)
+        .sort((a, b) => b.revenue - a.revenue || b.countInCatalog - a.countInCatalog);
+
+      const topSizes = Object.entries(sizeStats)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6);
+
+      const avgCatalogPrice = PRODUCTS.length
+        ? Math.round(PRODUCTS.reduce((s, p) => s + Number(p.price || 0), 0) / PRODUCTS.length)
+        : 0;
+
+      return {
+        totalRevenue,
+        avgOrderValue,
+        totalItemsSold,
+        avgCatalogPrice,
+        topProducts,
+        categories,
+        topSizes,
+        branchStats,
+        payStats
+      };
+    }
+
     function renderAdmin() {
       if (!state.isAdmin) return;
-      const totalRevenue = state.orders
-        .filter(o => o.status !== 'cancelled')
-        .reduce((s, o) => s + (o.totals ? o.totals.total : 0), 0);
+      const analytics = computeMarketplaceAnalytics();
       const newCount = state.orders.filter(o => o.status === 'new').length;
+      const deliveredCount = state.orders.filter(o => o.status === 'delivered').length;
 
       document.getElementById('adminKpis').innerHTML = `
-        <div class="kpi-card liquid-glass"><span style="font-size:11.5px; color:var(--text-secondary);">Jami zakazlar</span><div class="kpi-val">${state.orders.length} ta</div></div>
-        <div class="kpi-card liquid-glass"><span style="font-size:11.5px; color:var(--text-secondary);">Yangi zakazlar</span><div class="kpi-val">${newCount} ta</div></div>
-        <div class="kpi-card liquid-glass" style="grid-column:1/-1;"><span style="font-size:11.5px; color:var(--text-secondary);">Umumiy tushum</span><div class="kpi-val">${formatPrice(totalRevenue)}</div></div>
+        <div class="kpi-card liquid-glass">
+          <span style="font-size:11px; color:var(--text-secondary);">Jami zakazlar / Yangi</span>
+          <div class="kpi-val">${state.orders.length} ta <span style="font-size:13px; color:#93c5fd;">(${newCount} yangi)</span></div>
+        </div>
+        <div class="kpi-card liquid-glass">
+          <span style="font-size:11px; color:var(--text-secondary);">Sotilgan kiyimlar</span>
+          <div class="kpi-val">${analytics.totalItemsSold} dona</div>
+        </div>
+        <div class="kpi-card liquid-glass">
+          <span style="font-size:11px; color:var(--text-secondary);">O'rtacha chek (AOV)</span>
+          <div class="kpi-val" style="font-size:16px;">${formatPrice(analytics.avgOrderValue)}</div>
+        </div>
+        <div class="kpi-card liquid-glass">
+          <span style="font-size:11px; color:var(--text-secondary);">Yetkazilgan</span>
+          <div class="kpi-val" style="color:var(--success);">${deliveredCount} ta</div>
+        </div>
+        <div class="kpi-card liquid-glass" style="grid-column:1/-1;">
+          <span style="font-size:11.5px; color:var(--text-secondary);">Umumiy savdo tushumi</span>
+          <div class="kpi-val" style="font-size:22px;">${formatPrice(analytics.totalRevenue)}</div>
+        </div>
       `;
+
+      // Render Product & Marketplace Analytics Box
+      const aBox = document.getElementById('adminAnalyticsBox');
+      if (aBox) {
+        const maxCatRev = Math.max(1, ...analytics.categories.map(c => c.revenue || c.countInCatalog * 100000));
+        aBox.innerHTML = `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">
+            <div style="padding:10px; border-radius:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:11px; color:var(--text-secondary);">Katalog hajmi</div>
+              <strong style="font-size:15px; color:var(--gold-bright);">${PRODUCTS.length} xil model</strong>
+            </div>
+            <div style="padding:10px; border-radius:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:11px; color:var(--text-secondary);">O'rtacha tovar narxi</div>
+              <strong style="font-size:15px; color:var(--gold-bright);">${formatPrice(analytics.avgCatalogPrice)}</strong>
+            </div>
+          </div>
+
+          <div style="font-size:12.5px; font-weight:700; margin-bottom:8px; color:var(--gold-bright);">🏆 TOP-5 Bestseller Tovarlar:</div>
+          <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:14px;">
+            ${analytics.topProducts.map((tp, idx) => `
+              <div class="row-between" style="padding:7px 10px; border-radius:12px; background:rgba(255,255,255,0.05);">
+                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                  <span style="font-size:12px; font-weight:800; color:var(--gold); width:16px;">#${idx + 1}</span>
+                  <div style="min-width:0;">
+                    <div style="font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tp.name}</div>
+                    <div style="font-size:10.5px; color:var(--text-muted);">${tp.category} • ${tp.qty} dona sotildi</div>
+                  </div>
+                </div>
+                <strong style="font-size:12px; color:var(--gold-bright); flex-shrink:0;">${formatPrice(tp.revenue || tp.price)}</strong>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="font-size:12.5px; font-weight:700; margin-bottom:8px; color:var(--gold-bright);">📂 Kategoriyalar tahlili (Katalog va Sotuv):</div>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+            ${analytics.categories.map(cat => {
+              const barPct = analytics.totalRevenue > 0
+                ? Math.min(100, Math.round((cat.revenue / analytics.totalRevenue) * 100))
+                : Math.min(100, Math.round((cat.countInCatalog / Math.max(1, PRODUCTS.length)) * 100));
+              return `
+                <div>
+                  <div class="row-between" style="font-size:11.5px; margin-bottom:4px;">
+                    <span><strong>${cat.category}</strong> <span style="color:var(--text-muted);">(${cat.countInCatalog} model • ${cat.soldQty} sotildi)</span></span>
+                    <span style="color:var(--gold-bright); font-weight:600;">${formatPrice(cat.revenue)} (${barPct}%)</span>
+                  </div>
+                  <div class="progress-bar-bg" style="height:6px; margin-top:0;">
+                    <div class="progress-bar-fill" style="width:${Math.max(6, barPct)}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div style="font-size:12.5px; font-weight:700; margin-bottom:6px; color:var(--gold-bright);">📏 Eng xaridorgir o'lchamlar (Talab tahlili):</div>
+          <div class="chip-group">
+            ${analytics.topSizes.length
+              ? analytics.topSizes.map(([sz, cnt]) => `<span class="status-badge status-confirmed" style="font-size:11px;">O'lcham ${sz}: ${cnt} ta</span>`).join('')
+              : `<span style="font-size:11.5px; color:var(--text-muted);">Zakazlar tushishi bilan eng ko'p sotilayotgan o'lchamlar shu yerda chiqadi.</span>`
+            }
+          </div>
+        `;
+      }
 
       const pCountEl = document.getElementById('adminProductsCount');
       if (pCountEl) pCountEl.textContent = `${PRODUCTS.length} ta tovar`;
@@ -1982,9 +2413,10 @@
             <img src="${p.img}" alt="" style="width:42px; height:42px; border-radius:10px; object-fit:cover; flex-shrink:0;" />
             <div style="flex:1; min-width:0;">
               <div style="font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name}</div>
-              <div style="font-size:11px; color:var(--gold-bright);">${p.category} • ${formatPrice(p.price)}</div>
+              <div style="font-size:11px; color:var(--gold-bright);">${p.category} • ${formatPrice(p.price)} • [${(p.sizes || []).join(',')}]</div>
             </div>
-            <button class="liquid-btn" style="padding:6px 10px; border-radius:10px; font-size:11px; color:var(--danger);" onclick="deleteProductItem(${p.id})">🗑️</button>
+            <button class="liquid-btn" style="padding:6px 9px; border-radius:10px; font-size:11px;" onclick="startEditProduct(${p.id})" title="Tahrirlash">✏️</button>
+            <button class="liquid-btn" style="padding:6px 9px; border-radius:10px; font-size:11px; color:var(--danger);" onclick="deleteProductItem(${p.id})" title="O'chirish">🗑️</button>
           </div>
         `).join('');
       }
@@ -2019,10 +2451,11 @@
                 <span class="status-badge ${meta.cls}">${meta.label}</span>
               </div>
               <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">
-                📞 ${o.customer.phone} • ${o.branch} • ${o.payment}
+                📞 <a href="tel:${o.customer.phone}" style="color:var(--gold-bright); text-decoration:none;">${o.customer.phone}</a> • ${o.branch} • ${o.payment}
               </div>
+              ${o.note ? `<div style="font-size:11.5px; color:var(--text-muted); margin-bottom:6px;">📝 Izoh: ${o.note}</div>` : ''}
               <div style="font-size:12px; margin-bottom:10px;">
-                ${o.items.map(i => `${i.name} (${i.size}) ×${i.qty}`).join(', ')} — <strong style="color:var(--gold-bright);">${formatPrice(o.totals.total)}</strong>
+                ${o.items.map(i => `${i.name} (${i.size}, ${i.color || ''}) ×${i.qty}`).join(', ')} — <strong style="color:var(--gold-bright);">${formatPrice(o.totals.total)}</strong>
               </div>
               <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px;">
                 <button class="liquid-btn" style="height:34px; border-radius:10px; font-size:11.5px;" onclick="updateOrderStatus('${o.id}','confirmed')">✅ Tasdiqlash</button>
@@ -2126,6 +2559,7 @@
           const serverProducts = await pRes.json();
           if (Array.isArray(serverProducts) && serverProducts.length) {
             PRODUCTS = serverProducts;
+            renderCategories();
             renderProducts();
           }
         }
@@ -2252,16 +2686,17 @@
 
     // ==================== INIT ====================
     (async function init() {
-      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        const u = tg.initDataUnsafe.user;
-        const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ');
-        if (fullName) document.getElementById('orderName').value = fullName;
+      getCurrentTelegramId();
+      const savedName = localStorage.getItem(STORAGE_KEYS.tgUname);
+      if (savedName && !document.getElementById('orderName').value) {
+        document.getElementById('orderName').value = savedName;
       }
       renderStories();
       renderCategories();
       renderProducts();
       renderChat();
       updateBadges();
+      await checkAdminAuth();
       await syncFromBackend(true);
       await checkAdminAuth();
       connectRealtimeSocket();

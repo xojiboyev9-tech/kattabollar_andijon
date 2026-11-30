@@ -3,6 +3,7 @@ import json
 import logging
 import os
 from datetime import datetime
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import httpx
 from aiogram import Bot, Dispatcher, F
@@ -32,14 +33,30 @@ bot = Bot(token=BOT_TOKEN) if (BOT_TOKEN and not BOT_TOKEN.endswith("AAExampleBo
 dp = Dispatcher()
 
 
+def build_user_webapp_url(user_id: int | str | None, user_name: str = "") -> str:
+    """Attach uid & uname query params so ReplyKeyboard WebApp buttons always know the user ID."""
+    if not user_id:
+        return WEBAPP_URL
+    parsed = urlparse(WEBAPP_URL)
+    q = dict(parse_qsl(parsed.query))
+    q["uid"] = str(user_id)
+    if user_name:
+        q["uname"] = user_name
+    return urlunparse(parsed._replace(query=urlencode(q)))
+
+
 @dp.message(CommandStart())
 async def cmd_start(message: Message) -> None:
+    uid = message.from_user.id if message.from_user else None
+    uname = (message.from_user.full_name or "") if message.from_user else ""
+    personal_url = build_user_webapp_url(uid, uname)
+
     inline_kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
                     text="🛍️ KATTA BOLLAR Do'konini ochish",
-                    web_app=WebAppInfo(url=WEBAPP_URL),
+                    web_app=WebAppInfo(url=personal_url),
                 )
             ],
             [
@@ -50,7 +67,7 @@ async def cmd_start(message: Message) -> None:
     )
     reply_kb = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="🧥 Do'konni ochish", web_app=WebAppInfo(url=WEBAPP_URL))]
+            [KeyboardButton(text="🧥 Do'konni ochish", web_app=WebAppInfo(url=personal_url))]
         ],
         resize_keyboard=True,
     )

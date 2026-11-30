@@ -747,6 +747,65 @@ async def create_product(prod: ProductCreate) -> dict[str, Any]:
     return {"ok": True, "id": new_id, "products": db_fetch_products()}
 
 
+@app.put("/api/products/{product_id}")
+async def update_product(product_id: int, prod: ProductCreate) -> dict[str, Any]:
+    old_price = prod.oldPrice if (prod.oldPrice and prod.oldPrice > prod.price) else int(prod.price * 1.15)
+    badge = (prod.badge or "NEW").strip()
+    sizes = [s.strip() for s in prod.sizes if s.strip()] or ["M", "L", "XL", "2XL"]
+    colors = [c.strip() for c in prod.colors if c.strip()] or ["Qora"]
+    desc = (prod.desc or f"{prod.name} — yuqori sifatli premium mahsulot.").strip()
+
+    if USE_POSTGRES:
+        with get_pg_conn() as conn:
+            conn.execute(
+                """
+                UPDATE products
+                SET name = %s, category = %s, price = %s, old_price = %s,
+                    badge = %s, sizes_json = %s, colors_json = %s, img = %s, description = %s
+                WHERE id = %s
+                """,
+                (
+                    prod.name.strip(),
+                    prod.category.strip(),
+                    prod.price,
+                    old_price,
+                    badge,
+                    json.dumps(sizes, ensure_ascii=False),
+                    json.dumps(colors, ensure_ascii=False),
+                    prod.img,
+                    desc,
+                    product_id,
+                ),
+            )
+            conn.commit()
+    else:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                """
+                UPDATE products
+                SET name = ?, category = ?, price = ?, old_price = ?,
+                    badge = ?, sizes_json = ?, colors_json = ?, img = ?, description = ?
+                WHERE id = ?
+                """,
+                (
+                    prod.name.strip(),
+                    prod.category.strip(),
+                    prod.price,
+                    old_price,
+                    badge,
+                    json.dumps(sizes, ensure_ascii=False),
+                    json.dumps(colors, ensure_ascii=False),
+                    prod.img,
+                    desc,
+                    product_id,
+                ),
+            )
+            conn.commit()
+
+    await ws_manager.broadcast({"event": "products_updated"})
+    return {"ok": True, "id": product_id, "products": db_fetch_products()}
+
+
 @app.delete("/api/products/{product_id}")
 async def delete_product(product_id: int) -> dict[str, Any]:
     if USE_POSTGRES:
