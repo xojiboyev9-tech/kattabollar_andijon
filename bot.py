@@ -23,9 +23,10 @@ logging.basicConfig(level=logging.INFO)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID", "").strip()
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://your-domain.up.railway.app").strip()
+WEBAPP_URL = os.getenv("WEBAPP_URL", "https://web-production-74c75460.up.railway.app").strip().rstrip("/")
 PORT = os.getenv("PORT", "8000").strip()
-API_BASE_URL = os.getenv("API_BASE_URL", f"http://127.0.0.1:{PORT}").strip()
+_default_api = WEBAPP_URL if WEBAPP_URL and not WEBAPP_URL.endswith("your-domain.up.railway.app") else f"http://127.0.0.1:{PORT}"
+API_BASE_URL = os.getenv("API_BASE_URL", _default_api).strip().rstrip("/")
 
 bot = Bot(token=BOT_TOKEN) if (BOT_TOKEN and not BOT_TOKEN.endswith("AAExampleBotTokenHere")) else None
 dp = Dispatcher()
